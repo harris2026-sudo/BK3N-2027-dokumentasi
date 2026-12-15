@@ -279,7 +279,7 @@ nav.tabs button.on::after{transform:scaleX(1)}
   </section>
 
   <section class="view" id="v-kalender">
-    <div class="note">Kalender menampilkan acara satu hari dan hari dokumentasi yang sudah dipilih. Acara berjangka (lomba berhari-hari) ada di daftar bawah; tentukan hari dokumentasinya agar muncul di kalender dan ikut dicek bentrok.</div>
+    <div class="note">Kalender menampilkan acara satu hari dan hari dokumentasi yang sudah dipilih.</div>
     <div class="cal-wrap" id="cal"></div>
     <div class="rangebox"><h3>Acara belum ada tanggal</h3><div id="ranges"></div></div>
   </section>
@@ -804,6 +804,9 @@ document.getElementById("btnCsv").onclick=function(){
       cam.classList.remove("sh"); void cam.offsetWidth; cam.classList.add("sh");
       parts.forEach(function(x){ x.classList.remove("go"); void x.offsetWidth; x.classList.add("go"); });
     }
+    function align(){ var b=h1.querySelectorAll(".ch")[2]; if(b){ hint.style.marginLeft=Math.max(0,Math.round(b.getBoundingClientRect().left-h1.getBoundingClientRect().left))+"px"; } }
+    align(); window.addEventListener("load",align); window.addEventListener("resize",align); if(document.fonts&&document.fonts.ready){ document.fonts.ready.then(align); }
+    h1.addEventListener("click",align,true);
     cam.addEventListener("click",blitz);
     cam.addEventListener("keydown",function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); blitz(e); } });
   })();
