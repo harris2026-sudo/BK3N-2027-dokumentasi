@@ -236,6 +236,7 @@ nav.tabs button.on::after{transform:scaleX(1)}
 .wash.go{animation:camws .45s ease-out}
 @keyframes camws{0%{opacity:.5}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.ch.cam.sh,.cam .fl.go,.cam .ray.go,.wash.go{animation:none!important}}
+.pdfn{display:inline-block;background:#fdebd9;color:#9a4a07;border-radius:999px;font-size:11px;font-weight:600;padding:0 7px;margin-left:6px;vertical-align:middle;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -477,12 +478,12 @@ function renderStats(){
 function renderTable(){
   var bad=conflictMap(),list=filtered(),tb=document.getElementById("tb");
   if(!list.length){ tb.innerHTML='<tr><td colspan="6"><div class="empty">Tidak ada kegiatan yang cocok dengan filter.</div></td></tr>'; document.getElementById("cnt").textContent=""; return; }
-  tb.innerHTML=list.map(function(ev){
+  tb.innerHTML=list.map(function(ev,ix){
     var d=getE(ev.n),st=status(ev),doc=docOf(ev),r=rel(ev);
     var mem=d.a.length?d.a.map(function(m){ var b=bad[ev.n]&&bad[ev.n].indexOf(m)>-1; return '<span class="mem'+(b?' bad':'')+'"><em>'+esc(ini(m))+'</em>'+esc(m)+'</span>'; }).join(""):'<span class="sub">Belum ada member</span>';
     var fl=[]; if(ev.flag) fl.push(ev.flag); if(bad[ev.n]) fl.push("Bentrok: "+bad[ev.n].join(", ")+" ada di acara lain pada hari yang sama");
-    return '<tr data-n="'+ev.n+'"><td>'+ev.n+'</td>'+
-      '<td><div class="ttl">'+esc(ev.k)+'</div><div class="sub">PIC acara: '+esc(ev.pic)+' · '+esc(ev.lok)+'</div><span class="cat">'+esc(ev.c)+'</span>'+fl.map(function(f){return '<span class="flag">'+esc(f)+'</span>';}).join("")+'</td>'+
+    return '<tr data-n="'+ev.n+'"><td>'+(ix+1)+'</td>'+
+      '<td><div class="ttl">'+esc(ev.k)+' <span class="pdfn" title="Nomor acara di PDF">PDF #'+ev.n+'</span></div><div class="sub">PIC acara: '+esc(ev.pic)+' · '+esc(ev.lok)+'</div><span class="cat">'+esc(ev.c)+'</span>'+fl.map(function(f){return '<span class="flag">'+esc(f)+'</span>';}).join("")+'</td>'+
       '<td>'+esc(ev.tgl)+(r?'<div><span class="pill '+(r==="Sudah lewat"?'p-grey':'p-info')+'">'+r+'</span></div>':'')+'</td>'+
       '<td>'+mem+'</td>'+
       '<td>'+(doc?esc(fd(doc)):(d.a.length?'<span class="pill p-tugas">Pilih tanggal</span>':'<span class="sub">-</span>'))+'</td>'+
