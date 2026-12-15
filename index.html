@@ -237,6 +237,9 @@ nav.tabs button.on::after{transform:scaleX(1)}
 @keyframes camws{0%{opacity:.5}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.ch.cam.sh,.cam .fl.go,.cam .ray.go,.wash.go{animation:none!important}}
 .pdfn{display:inline-block;background:#fdebd9;color:#9a4a07;border-radius:999px;font-size:11px;font-weight:600;padding:0 7px;margin-left:6px;vertical-align:middle;white-space:nowrap}
+.syncing .view{pointer-events:none;opacity:.55;transition:opacity .2s}
+.ro-note{background:#fdebd9;color:#7a3d05;border-radius:8px;padding:6px 10px;font-size:12px;margin:8px 0 12px}
+.ro #btnAddM,.ro #teamEdit button{display:none}
 </style>
 </head>
 <body>
@@ -359,19 +362,83 @@ var MON=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"
 var MONF=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
 
 /* ---------- storage (window.storage saja, tanpa localStorage) ---------- */
-var Store={mode:"memory",mem:null,
-  init:function(){ if(window.storage&&typeof window.storage.get==="function"&&typeof window.storage.set==="function") this.mode="window.storage"; },
+var Store={mode:"memory",mem:null,db:null,last:{},ro:false,
+  init:async function(){
+    if(window.claude&&typeof window.claude.use==="function"){
+      try{
+        var d=await Promise.race([window.claude.use("db"),new Promise(function(r){setTimeout(function(){r(null);},20000);})]);
+        if(d){ this.db=d; this.mode="db"; try{ var u=await window.claude.use("user"); if(u&&typeof u.isOwner==="function"){ this.ro=((await u.isOwner())===false); } }catch(e2){} return; }
+      }catch(e){}
+    }
+    if(window.storage&&typeof window.storage.get==="function"&&typeof window.storage.set==="function") this.mode="window.storage";
+  },
   get:async function(){
+    if(this.mode==="db"){
+      var out={team:null,ev:{}},found=false;
+      var c=await this.db.collection("ev").get();
+      (c.docs||[]).forEach(function(d){ var id=String(d.id||""); if(id.charAt(0)==="e"){ out.ev[id.slice(1)]=JSON.parse(JSON.stringify(d.data())); found=true; } });
+      var t=await this.db.doc("cfg/team").get();
+      if(t&&t.exists){ var td=t.data(); if(td&&Array.isArray(td.team)){ out.team=td.team.slice(); found=true; } }
+      return found?out:null;
+    }
     if(this.mode==="window.storage"){
       try{var r=await window.storage.get(KEY); if(!r) return null; var v=(typeof r==="string")?r:r.value; return v?JSON.parse(v):null;}catch(e){return null;}
     }
     return this.mem;
   },
   set:async function(obj){
+    if(this.mode==="db"){
+      var ks=Object.keys(obj.ev);
+      for(var i=0;i<ks.length;i++){
+        var n=ks[i],j=JSON.stringify(obj.ev[n]);
+        if(this.last["e"+n]!==j){ await this.db.doc("ev/e"+n).set(JSON.parse(j)); this.last["e"+n]=j; }
+      }
+      var tj=JSON.stringify(obj.team);
+      if(this.last.team!==tj){ await this.db.doc("cfg/team").set({team:obj.team}); this.last.team=tj; }
+      return;
+    }
     if(this.mode==="window.storage"){ await window.storage.set(KEY,JSON.stringify(obj)); }
     else this.mem=JSON.parse(JSON.stringify(obj));
+  },
+  baseline:function(obj){
+    var self=this; self.last={};
+    Object.keys(obj.ev).forEach(function(n){ self.last["e"+n]=JSON.stringify(obj.ev[n]); });
+    self.last.team=JSON.stringify(obj.team);
+  },
+  watch:function(onChange){
+    if(this.mode!=="db") return; var self=this;
+    try{
+      self.db.collection("ev").onSnapshot(function(snap){
+        if(snap&&snap.metadata&&snap.metadata.fromCache) return;
+        var ch=false;
+        (snap.docs||[]).forEach(function(d){
+          var id=String(d.id||""); if(id.charAt(0)!=="e") return;
+          var n=id.slice(1),j=JSON.stringify(d.data());
+          if(self.last["e"+n]===j) return;
+          var cur=S.ev[n]?JSON.stringify(S.ev[n]):null;
+          if(cur!==null&&cur!==self.last["e"+n]) return;
+          S.ev[n]=JSON.parse(j); self.last["e"+n]=j; ch=true;
+        });
+        if(ch) onChange();
+      },function(){});
+      self.db.doc("cfg/team").onSnapshot(function(sn){
+        if(!sn||!sn.exists||(sn.metadata&&sn.metadata.fromCache)) return;
+        var td=sn.data(); if(!td||!Array.isArray(td.team)) return;
+        var j=JSON.stringify(td.team); if(self.last.team===j) return;
+        if(JSON.stringify(S.team)!==self.last.team) return;
+        S.team=td.team.slice(); self.last.team=j; onChange();
+      },function(){});
+    }catch(e){}
   }
 };
+var pendingR=false;
+function flushRemote(){
+  if(!pendingR) return;
+  var ae=document.activeElement;
+  if(document.getElementById("ovl").classList.contains("on")||(ae&&/^(INPUT|TEXTAREA|SELECT)$/.test(ae.tagName))) return;
+  pendingR=false; applyOv(); renderAll();
+}
+document.addEventListener("focusout",function(){ setTimeout(flushRemote,80); });
 
 var ORIG=JSON.parse(JSON.stringify(EVENTS));
 var OVK=["tgl","s","e","lok","pic","flag"];
@@ -386,15 +453,22 @@ function getE(n){ if(!S.ev[n]) S.ev[n]={a:[],done:false,doc:"",note:"",link:""};
 function defDoc(ev){ return (ev.s&&ev.s===ev.e)?ev.s:""; }
 function docOf(ev){ var d=getE(ev.n); return d.doc||defDoc(ev); }
 function save(){
+  if(Store.ro) return;
   clearTimeout(saveT);
   saveT=setTimeout(async function(){
-    try{ await Store.set(S); setBadge(true); }catch(e){ toast("Gagal menyimpan ke window.storage","err"); setBadge(false); }
+    try{ await Store.set(S); setBadge(true); }catch(e){ toast("Gagal menyimpan","err"); setBadge(false); }
   },250);
 }
 function setBadge(ok){
   var b=document.getElementById("storeBadge"),t=document.getElementById("storeTxt");
-  if(Store.mode==="window.storage"){ b.className="badge-store"; t.textContent=ok===false?"Gagal menyimpan":"Tersimpan di window.storage"; }
-  else{ b.style.display="none"; }
+  if(ok==="loading"){ b.style.display=""; b.className="badge-store"; t.textContent="Menyambungkan penyimpanan…"; return; }
+  if(Store.mode==="db"&&Store.ro){ b.style.display=""; b.className="badge-store"; t.textContent="Mode lihat saja"; return; }
+  if(Store.mode==="db"||Store.mode==="window.storage"){
+    if(ok===false){ b.style.display=""; b.className="badge-store warn"; t.textContent="Gagal menyimpan"; }
+    else{ b.style.display="none"; }
+    return;
+  }
+  b.style.display=""; b.className="badge-store warn"; t.textContent=(ok==="loaderr")?"Gagal memuat data, perubahan tidak tersimpan":"Belum tersimpan: buka lewat link Claude dan login";
 }
 
 /* ---------- util ---------- */
@@ -536,7 +610,7 @@ function renderTeam(){
 /* ---------- render: pengaturan ---------- */
 function renderAtur(){
   document.getElementById("teamEdit").innerHTML=S.team.map(function(m,i){
-    return '<div class="trow"><span class="no">'+(i+1)+'</span><input value="'+esc(m)+'" data-i="'+i+'" data-old="'+esc(m)+'"><button class="btn sm dng" data-del="'+i+'"'+(i===0?' disabled style="opacity:.4;cursor:not-allowed"':'')+'>Hapus</button></div>';
+    return '<div class="trow"><span class="no">'+(i+1)+'</span><input value="'+esc(m)+'" data-i="'+i+'" data-old="'+esc(m)+'"'+(Store.ro?' disabled':'')+'><button class="btn sm dng" data-del="'+i+'"'+(i===0?' disabled style="opacity:.4;cursor:not-allowed"':'')+'>Hapus</button></div>';
   }).join("");
 }
 
@@ -553,7 +627,7 @@ function fillFilters(){
 
 /* ---------- modal ---------- */
 function openModal(h){ document.getElementById("modal").innerHTML='<button class="x" data-close aria-label="Tutup">×</button>'+h; document.getElementById("ovl").classList.add("on"); }
-function closeModal(){ document.getElementById("ovl").classList.remove("on"); document.getElementById("modal").innerHTML=""; }
+function closeModal(){ document.getElementById("ovl").classList.remove("on"); document.getElementById("modal").innerHTML=""; setTimeout(flushRemote,0); }
 
 function memberConflict(m,docIso,n){
   if(!docIso) return null;
@@ -583,6 +657,7 @@ function openEvent(n){
   drawPick(ev);
   document.getElementById("mDoc").addEventListener("change",function(){ drawPick(ev); });
   document.getElementById("mClr").onclick=function(){ window._sel=[]; drawPick(ev); };
+  if(Store.ro) lockModal();
   document.getElementById("mSave").onclick=function(){
     var dd=getE(n),docV=document.getElementById("mDoc").value,link=document.getElementById("mLink").value.trim();
     if(link && !/^https?:\/\//i.test(link)){ toast("Tautan harus diawali http:// atau https://","err"); return; }
@@ -600,6 +675,12 @@ function openEvent(n){
     dd.link=link;
     save(); closeModal(); renderAll(); toast("Penugasan acara #"+n+" disimpan");
   };
+}
+function lockModal(){
+  var m=document.getElementById("modal");
+  m.querySelectorAll("input,textarea,select").forEach(function(i){ i.disabled=true; });
+  ["mSave","mClr","eReset"].forEach(function(id){ var e=document.getElementById(id); if(e) e.style.display="none"; });
+  var h=m.querySelector("h2"); if(h){ var n=document.createElement("div"); n.className="ro-note"; n.textContent="Mode lihat saja: hanya Harris yang dapat mengubah data."; h.insertAdjacentElement("afterend",n); }
 }
 function drawPick(ev){
   var docV=document.getElementById("mDoc").value;
@@ -750,12 +831,32 @@ document.getElementById("btnCsv").onclick=function(){
 
 /* ---------- init ---------- */
 (async function(){
-  Store.init();
-  var saved=await Store.get();
-  if(saved&&Array.isArray(saved.team)&&saved.ev){ S=saved; applyOv(); }
-  else{ Object.keys(SEED).forEach(function(n){ var d=getE(+n); d.a=SEED[n].slice(); }); save(); }
-  EVENTS.forEach(function(ev){ var d=getE(ev.n); d.a=d.a.filter(function(m){return canDo(m,ev);}); });
+  function seedAll(){ Object.keys(SEED).forEach(function(n){ var d=getE(+n); d.a=SEED[n].slice(); }); }
+  function cleanup(){ EVENTS.forEach(function(ev){ var d=getE(ev.n); d.a=d.a.filter(function(m){return canDo(m,ev);}); }); }
+  seedAll(); cleanup(); setBadge("loading"); renderAll();
+  document.body.classList.add("syncing");
+  try{
+  await Store.init();
+  if(Store.mode==="db"){
+    var saved=null,okLoad=true;
+    try{ saved=await Store.get(); }catch(e){ okLoad=false; }
+    if(!okLoad){ Store.mode="memory"; setBadge("loaderr"); return; }
+    if(Store.ro) document.body.classList.add("ro");
+    S={team:(saved&&saved.team)?saved.team.slice():DEF_TEAM.slice(),ev:{}};
+    seedAll();
+    if(saved) Object.keys(saved.ev).forEach(function(n){ S.ev[n]=saved.ev[n]; });
+    applyOv(); cleanup();
+    Store.baseline(S); setBadge(true); renderAll();
+    Store.watch(function(){ pendingR=true; flushRemote(); });
+    return;
+  }
+  if(Store.mode==="window.storage"){
+    var sv=await Store.get();
+    if(sv&&Array.isArray(sv.team)&&sv.ev){ S=sv; applyOv(); } else { save(); }
+    cleanup();
+  }
   setBadge(true); renderAll();
+  }finally{ document.body.classList.remove("syncing"); }
 })();
 
 (function(){
