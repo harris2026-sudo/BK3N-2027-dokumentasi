@@ -468,7 +468,7 @@ function setBadge(ok){
     else{ b.style.display="none"; }
     return;
   }
-  b.style.display=""; b.className="badge-store warn"; t.textContent=(ok==="loaderr")?"Gagal memuat data, perubahan tidak tersimpan":"Belum tersimpan: buka lewat link Claude dan login";
+  if(ok==="loaderr"){ b.style.display=""; b.className="badge-store warn"; t.textContent="Gagal memuat data, perubahan tidak tersimpan"; } else { b.style.display="none"; }
 }
 
 /* ---------- util ---------- */
