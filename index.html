@@ -271,7 +271,7 @@ nav.tabs button.on::after{transform:scaleX(1)}
       <select id="fmem"></select>
       <select id="fsort"><option value="tgl">Urut tanggal</option><option value="no">Urut nomor</option></select>
       <button class="btn" id="btnReset">Reset filter</button>
-      <button class="btn" id="btnAuto">Bagi otomatis</button>
+      <button class="btn" id="btnAuto" style="display:none">Bagi otomatis</button>
       <button class="btn" id="btnCsv">Ekspor CSV</button>
     </div>
     <div class="tablebox"><table class="ev"><thead><tr><th style="width:44px">No</th><th style="min-width:260px">Kegiatan</th><th style="min-width:150px">Tanggal</th><th style="min-width:200px">Team Member</th><th>Hari dokumentasi</th><th>Status</th></tr></thead><tbody id="tb"></tbody></table></div>
@@ -295,7 +295,7 @@ nav.tabs button.on::after{transform:scaleX(1)}
             <div id="teamEdit"></div>
       <div class="actions" style="justify-content:flex-start"><button class="btn" id="btnAddM">Tambah member</button></div>
     </div>
-    <div class="panel">
+    <div class="panel" id="panelBackup" style="display:none">
       <h3>Cadangan data</h3>
       <div class="sub" style="margin-bottom:8px">Data tersimpan di window.storage. Unduh cadangan JSON secara berkala atau untuk dipindah ke perangkat lain.</div>
       <div class="actions" style="justify-content:flex-start">
