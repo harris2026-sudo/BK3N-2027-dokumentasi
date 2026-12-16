@@ -366,7 +366,7 @@ var EVENTS=[
 {n:36,k:"Penutupan BK3N 2027",pic:"-",tgl:"6 Februari 2027",s:"2027-02-06",e:"2027-02-06",lok:"Kantor BIB Angsana",par:"Karyawan PT BIB dan Mitra Kerja",c:"Seremoni",flag:"Di PDF tertulis 06 Februari 2026; diasumsikan 2027. PIC acara belum tercantum"}
 ];
 var DEF_TEAM=["Harris","Fachrur Rozi","Barno","Edy","Nawawi","Rahman","Rio","Agem","Budy Pribadi","Nindia","Anggun","Padma"];
-var SEED={"12": ["Harris", "Fachrur Rozi"], "14": ["Barno", "Edy"], "19": ["Nawawi", "Rahman"], "13": ["Rio", "Agem"], "11": ["Budy Pribadi", "Nindia"], "22": ["Anggun", "Padma"], "25": ["Harris", "Fachrur Rozi"], "18": ["Barno", "Edy"], "9": ["Nawawi", "Rahman"], "15": ["Rio", "Agem"], "24": ["Budy Pribadi", "Nindia"], "1": ["Anggun", "Padma", "Harris"], "2": ["Fachrur Rozi", "Barno", "Edy"], "21": ["Nawawi", "Rahman"], "29": ["Rio", "Agem"], "7": ["Budy Pribadi", "Nindia"], "26": ["Anggun", "Padma"], "16": ["Fachrur Rozi", "Barno"], "3": ["Harris", "Edy"], "17": ["Nawawi", "Rahman"], "6": ["Rio", "Agem"], "20": ["Budy Pribadi", "Nindia"], "4": ["Anggun", "Padma"], "34": ["Fachrur Rozi", "Barno"], "35": ["Edy", "Nawawi"], "30": ["Harris", "Rahman"], "8": ["Rio", "Agem"], "31": ["Budy Pribadi", "Nindia"], "5": ["Anggun", "Padma"], "23": ["Harris", "Fachrur Rozi"], "28": ["Barno", "Edy"], "36": ["Nawawi", "Rahman", "Rio"], "10": ["Agem", "Budy Pribadi"], "32": ["Nindia", "Anggun"], "33": ["Padma", "Fachrur Rozi"]};
+var SEED={"12": ["Harris", "Fachrur Rozi"], "14": ["Barno", "Nindia"], "19": ["Nawawi", "Nindia"], "13": ["Rio", "Nindia"], "11": ["Budy Pribadi", "Nindia"], "22": ["Anggun", "Padma"], "25": ["Harris", "Fachrur Rozi"], "18": ["Barno", "Edy"], "9": ["Nawawi", "Rahman"], "15": ["Rio", "Agem"], "24": ["Budy Pribadi", "Edy"], "1": ["Anggun", "Padma", "Harris"], "2": ["Fachrur Rozi", "Barno", "Edy"], "21": ["Nawawi", "Rahman"], "29": ["Rio", "Agem"], "7": ["Budy Pribadi", "Rahman"], "26": ["Anggun", "Padma"], "16": ["Fachrur Rozi", "Barno"], "3": ["Harris", "Edy"], "17": ["Nawawi", "Rahman"], "6": ["Rio", "Agem"], "20": ["Budy Pribadi", "Agem"], "4": ["Anggun", "Padma"], "34": ["Fachrur Rozi", "Barno"], "35": ["Edy", "Nawawi"], "30": ["Harris", "Rahman"], "8": ["Rio", "Agem"], "31": ["Budy Pribadi", "Nindia"], "5": ["Anggun", "Padma"], "23": ["Harris", "Fachrur Rozi"], "28": ["Barno", "Edy"], "36": ["Nawawi", "Rahman", "Rio"], "10": ["Agem", "Budy Pribadi"], "32": ["Nindia", "Anggun"], "33": ["Padma", "Fachrur Rozi"]};
 var KEY="bk3n2027:dokumentasi:v1";
 var MON=["Jan","Feb","Mar","Apr","Mei","Jun","Jul","Agu","Sep","Okt","Nov","Des"];
 var MONF=["Januari","Februari","Maret","April","Mei","Juni","Juli","Agustus","September","Oktober","November","Desember"];
@@ -810,7 +810,16 @@ document.getElementById("btnCsv").onclick=function(){
 /* ---------- init ---------- */
 var LASTUPD="",pollT=null,remoteEmpty=false;
 function cleanupAll(){ EVENTS.forEach(function(ev){ var d=getE(ev.n); d.a=d.a.filter(function(m){return canDo(m,ev);}); }); }
-function seedAll(){ S={team:DEF_TEAM.slice(),ev:{}}; Object.keys(SEED).forEach(function(n){ var d=getE(+n); d.a=SEED[n].slice(); }); }
+function seedAll(){ S={team:DEF_TEAM.slice(),ev:{}}; Object.keys(SEED).forEach(function(n){ var d=getE(+n); d.a=SEED[n].slice(); }); Object.keys(MIG1.doc).forEach(function(n){ getE(+n).doc=MIG1.doc[n]; }); getE(11).mig=1; }
+/* Penukaran jadwal Nindia (Des 2026): diterapkan sekali pada data yang sudah tersimpan */
+var MIG1={swaps:[[14,"Edy","Nindia"],[19,"Rahman","Nindia"],[13,"Agem","Nindia"],[24,"Nindia","Edy"],[7,"Nindia","Rahman"],[20,"Nindia","Agem"]],doc:{14:"2026-12-17",19:"2026-12-20",13:"2026-12-21",11:"2026-12-22"}};
+var migDirty=false;
+function applyMig(){
+  if(getE(11).mig>=1) return false;
+  MIG1.swaps.forEach(function(s){ var d=getE(s[0]),i=d.a.indexOf(s[1]); if(i>-1&&d.a.indexOf(s[2])<0) d.a[i]=s[2]; });
+  Object.keys(MIG1.doc).forEach(function(n){ var d=getE(+n); if(!d.doc) d.doc=MIG1.doc[n]; });
+  getE(11).mig=1; return true;
+}
 function lsGet(){ try{ return localStorage.getItem("bk3n:kode")||""; }catch(e){ return ""; } }
 function lsSet(v){ try{ if(v) localStorage.setItem("bk3n:kode",v); else localStorage.removeItem("bk3n:kode"); }catch(e){} }
 async function loadRemote(first){
@@ -818,14 +827,14 @@ async function loadRemote(first){
   if(!d||!Array.isArray(d.team)||!d.ev){ if(first){ remoteEmpty=true; seedAll(); applyOv(); cleanupAll(); } return; }
   if(!first&&d.updated===LASTUPD) return;
   LASTUPD=d.updated||"";
-  S={team:d.team.slice(),ev:d.ev}; applyOv(); cleanupAll();
+  S={team:d.team.slice(),ev:d.ev}; applyOv(); cleanupAll(); if(applyMig()) migDirty=true;
   if(first) return;
   setBadge(); pendingR=true; flushRemote();
 }
 function enterEdit(k){
   KODE=k; Store.ro=false; document.body.classList.remove("ro"); clearInterval(pollT);
   saveSt=""; setBadge(); renderAll();
-  if(remoteEmpty){ remoteEmpty=false; save(); }
+  if(remoteEmpty||migDirty){ remoteEmpty=false; migDirty=false; save(); }
 }
 async function leaveEdit(){
   KODE=""; lsSet(""); Store.ro=true; document.body.classList.add("ro"); saveSt="";
